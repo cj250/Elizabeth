@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node --env-file-if-exists=.env server.js",
-    "setup:piper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-piper.ps1"
+    "setup:piper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-piper.ps1",
+    "setup:whisper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-whisper.ps1"
   },
   "engines": {
     "node": ">=22.9"
@@ -25,6 +26,7 @@
     "pdf-parse": "^1.1.1",
     "pdfkit": "^0.20.2",
     "pptxgenjs": "^4.0.1",
-    "sqlite3": "^6.0.1"
+    "sqlite3": "^6.0.1",
+    "@fugood/whisper.node": "1.2.0-rc.3"
   }
 }

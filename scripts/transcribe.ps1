@@ -16,18 +16,43 @@ if (-not $recognizer) {
 }
 
 $engine = [System.Speech.Recognition.SpeechRecognitionEngine]::new($recognizer)
+$recognizedEvent = "speech-recognized-$([guid]::NewGuid().ToString('N'))"
+$completedEvent = "speech-recognition-completed-$([guid]::NewGuid().ToString('N'))"
 try {
   $grammar = New-Object System.Speech.Recognition.DictationGrammar
   $engine.LoadGrammar($grammar)
   $engine.SetInputToWaveFile($AudioPath)
-  # Recognize() returns one phrase at a time; keep reading until the end of the
-  # file so sentences spoken after a short pause are not dropped.
   $phrases = New-Object System.Collections.Generic.List[string]
-  for ($i = 0; $i -lt 50; $i++) {
-    $result = $engine.Recognize([TimeSpan]::FromSeconds(25))
-    if (-not $result) { break }
-    if (-not [string]::IsNullOrWhiteSpace($result.Text)) { $phrases.Add($result.Text.Trim()) }
+  Register-ObjectEvent -InputObject $engine -EventName SpeechRecognized -SourceIdentifier $recognizedEvent | Out-Null
+  Register-ObjectEvent -InputObject $engine -EventName RecognizeCompleted -SourceIdentifier $completedEvent | Out-Null
+  $engine.RecognizeAsync([System.Speech.Recognition.RecognizeMode]::Multiple)
+
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  $recognitionError = $null
+  while ($true) {
+    $remaining = ($deadline - [DateTime]::UtcNow).TotalSeconds
+    if ($remaining -le 0) {
+      $engine.RecognizeAsyncCancel()
+      throw 'Speech recognition timed out.'
+    }
+
+    $event = Wait-Event -Timeout $remaining
+    if (-not $event) {
+      $engine.RecognizeAsyncCancel()
+      throw 'Speech recognition timed out.'
+    }
+    if ($event.SourceIdentifier -eq $recognizedEvent) {
+      $text = $event.SourceEventArgs.Result.Text
+      if (-not [string]::IsNullOrWhiteSpace($text)) { $phrases.Add($text.Trim()) }
+    } elseif ($event.SourceIdentifier -eq $completedEvent) {
+      $recognitionError = $event.SourceEventArgs.Error
+      Remove-Event -EventIdentifier $event.EventIdentifier
+      break
+    }
+    Remove-Event -EventIdentifier $event.EventIdentifier
   }
+
+  if ($recognitionError) { throw $recognitionError }
   $text = ($phrases -join ' ').Trim()
   if ([string]::IsNullOrWhiteSpace($text)) {
     [Console]::Error.WriteLine('No speech was recognized. Try speaking more clearly.')
@@ -35,5 +60,7 @@ try {
   }
   [Console]::Out.Write($text)
 } finally {
+  Unregister-Event -SourceIdentifier $recognizedEvent
+  Unregister-Event -SourceIdentifier $completedEvent
   $engine.Dispose()
 }

@@ -10,6 +10,7 @@ const { isInside, isProtectedReadPath, resolveReadablePath, resolveWorkspacePath
 const { readOllamaResponse } = require('./lib/ollama-stream');
 const { buildFtsQuery, hasIndexableContent, isIndexableFile, isSkippableDirectory } = require('./lib/file-search');
 const { PiperService } = require('./lib/piper-tts');
+const { WhisperTranscriber } = require('./lib/whisper-transcriber');
 
 const app = express();
 const PORT = 3000;
@@ -61,6 +62,9 @@ const dbReady = run(`CREATE TABLE IF NOT EXISTS messages (
 )`));
 
 const TRANSCRIBE_SCRIPT = path.join(__dirname, 'scripts', 'transcribe.ps1');
+const whisper = new WhisperTranscriber({
+  modelPath: path.join(__dirname, '.whisper', 'ggml-base.en.bin')
+});
 
 function transcribeWithWindowsSpeech(audioPath) {
   return new Promise((resolve, reject) => {
@@ -125,14 +129,17 @@ app.post('/api/voice/transcribe', express.raw({ type: 'audio/wav', limit: '2mb' 
     tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'elizabeth-voice-'));
     const audioPath = path.join(tempDirectory, 'capture.wav');
     await fs.writeFile(audioPath, wav);
-    const text = await transcribeWithWindowsSpeech(audioPath);
+    const text = whisper.available
+      ? await whisper.transcribe(audioPath)
+      : await transcribeWithWindowsSpeech(audioPath);
+    if (!text.trim()) return res.status(422).json({ error: 'No speech was recognized. Try speaking more clearly.' });
     res.json({ text });
   } catch (e) {
     // 2 = nothing recognized, 3 = no English recognizer installed, ENOENT = not on Windows.
     if (e.code === 'ENOENT' && String(e.syscall || '').startsWith('spawn')) {
       return res.status(501).json({ error: 'Voice recognition needs Windows (PowerShell speech recognition was not found).' });
     }
-    res.status(e.exitCode === 2 ? 422 : e.exitCode === 3 ? 503 : 500).json({ error: e.message });
+    res.status(e.status || (e.exitCode === 2 ? 422 : e.exitCode === 3 ? 503 : 500)).json({ error: e.message });
   } finally {
     if (tempDirectory) {
       try { await fs.rm(tempDirectory, { recursive: true, force: true }); }
@@ -169,6 +176,7 @@ app.post('/api/voice/speak', async (req, res) => {
 });
 
 process.on('exit', () => piper.close());
+process.on('exit', () => whisper.close());
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
 
 app.get('/api/history', async (req, res) => {

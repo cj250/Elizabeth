@@ -7,7 +7,7 @@ Elizabeth is a local desktop AI assistant powered by Ollama. The app includes st
 - Windows
 - Node.js 22.9 or newer, and npm
 - [Ollama](https://ollama.com/) with the `qwen2.5:3b` model available
-- An installed English (UK) Windows speech recognizer for microphone transcription
+- An installed English (UK) Windows speech recognizer for microphone transcription, unless the optional local Whisper model is installed
 
 ## Setup
 
@@ -45,7 +45,19 @@ Elizabeth is a local desktop AI assistant powered by Ollama. The app includes st
 - **Dictation** (microphone button): hold it to dictate text you review before sending.
 - **Voice settings** (the Voice button): pick her voice, set speaking speed, choose how long a pause ends your turn, and decide whether typed messages are spoken too. Settings are saved in this browser.
 
-Requirements: Windows with an English speech recognizer (Settings > Time & language > Speech; English (UK) is preferred and any English one works) and at least one installed speech voice. Use Microsoft Edge or Chrome and allow microphone access. Online voices are off by default. If you turn them on, reply text is sent to the voice provider.
+Requirements: Windows with an English speech recognizer (Settings > Time & language > Speech; English (UK) is preferred and any English one works) unless you install the optional Whisper model below, and at least one installed speech voice. Use Microsoft Edge or Chrome and allow microphone access. Online voices are off by default. If you turn them on, reply text is sent to the voice provider.
+
+For more accent-tolerant offline transcription, install the local Whisper.cpp English model:
+
+```powershell
+npm run setup:whisper
+```
+
+The transcription runtime dependency is [`@fugood/whisper.node`](https://www.npmjs.com/package/@fugood/whisper.node) `1.2.0-rc.3`; `npm install` installs it from `package.json` and `package-lock.json`. It runs Whisper.cpp locally on the CPU and does not require Python or a GPU.
+
+The setup command downloads the English `ggml-base.en.bin` model (about 142 MiB) into the ignored `.whisper/` folder and verifies its checksum. Transcription uses roughly 500 MiB of memory. Restart Elizabeth after installing the model. When present, it is used automatically for both dictation and voice conversation; otherwise the app falls back to Windows speech recognition. Recordings stay on this PC.
+
+Hold-to-dictate captures microphone samples directly with the Web Audio API and sends mono 16 kHz PCM WAV to the local server. This avoids browser-dependent decoding of compressed MediaRecorder audio. The server validates the audio format and queues local transcription.
 
 ### Natural offline voice (Piper)
 
@@ -73,7 +85,7 @@ How it works: the server keeps one Piper process per voice (at most two) and sto
 npm test
 ```
 
-Chat, memory, file-index data, and voice processing are local to the machine. Microphone transcription uses Windows speech recognition. The browser's spoken replies use installed local speech voices when available.
+Chat, memory, file-index data, and voice processing are local to the machine. Microphone transcription uses local Whisper when its model is installed, otherwise Windows speech recognition. The browser's spoken replies use installed local speech voices when available.
 
 ## Safety notes
 

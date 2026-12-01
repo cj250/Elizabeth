@@ -9,3 +9,5 @@ elizabeth.db-*
 npm-debug.log*
 # Piper program and voice models (downloaded by npm run setup:piper)
 piper/
+# Whisper model weights (downloaded by npm run setup:whisper)
+.whisper/
