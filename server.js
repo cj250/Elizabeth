@@ -9,6 +9,7 @@ const { extractWeatherLocation } = require('./lib/weather-location');
 const { isInside, isProtectedReadPath, resolveReadablePath, resolveWorkspacePath } = require('./lib/path-safety');
 const { readOllamaResponse } = require('./lib/ollama-stream');
 const { buildFtsQuery, hasIndexableContent, isIndexableFile, isSkippableDirectory } = require('./lib/file-search');
+const { PiperService } = require('./lib/piper-tts');
 
 const app = express();
 const PORT = 3000;
@@ -127,7 +128,11 @@ app.post('/api/voice/transcribe', express.raw({ type: 'audio/wav', limit: '2mb' 
     const text = await transcribeWithWindowsSpeech(audioPath);
     res.json({ text });
   } catch (e) {
-    res.status(e.exitCode === 2 ? 422 : 500).json({ error: e.message });
+    // 2 = nothing recognized, 3 = no English recognizer installed, ENOENT = not on Windows.
+    if (e.code === 'ENOENT' && String(e.syscall || '').startsWith('spawn')) {
+      return res.status(501).json({ error: 'Voice recognition needs Windows (PowerShell speech recognition was not found).' });
+    }
+    res.status(e.exitCode === 2 ? 422 : e.exitCode === 3 ? 503 : 500).json({ error: e.message });
   } finally {
     if (tempDirectory) {
       try { await fs.rm(tempDirectory, { recursive: true, force: true }); }
@@ -135,6 +140,36 @@ app.post('/api/voice/transcribe', express.raw({ type: 'audio/wav', limit: '2mb' 
     }
   }
 });
+
+// ---------- Piper: natural offline voices for Elizabeth ----------
+// Install with `npm run setup:piper`, or point PIPER_URL at a running `python -m piper.http_server`.
+const piper = new PiperService({
+  exePath: process.env.PIPER_PATH ||
+    path.join(__dirname, 'piper', 'piper', process.platform === 'win32' ? 'piper.exe' : 'piper'),
+  voicesDir: process.env.PIPER_VOICES_DIR || path.join(__dirname, 'piper', 'voices'),
+  url: process.env.PIPER_URL || ''
+});
+
+app.get('/api/voice/piper', async (req, res) => {
+  try {
+    res.json(await piper.publicStatus());
+  } catch (e) {
+    res.status(500).json({ available: false, voices: [], reason: e.message });
+  }
+});
+
+app.post('/api/voice/speak', async (req, res) => {
+  try {
+    const wav = await piper.synthesize(req.body?.text, req.body?.voice);
+    res.set('Cache-Control', 'no-store').type('audio/wav').send(wav);
+  } catch (e) {
+    if (!e.status) console.error('PIPER ERROR:', e.message);
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
+process.on('exit', () => piper.close());
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
 
 app.get('/api/history', async (req, res) => {
   try {
@@ -1020,5 +1055,9 @@ app.post('/api/approve', async (req, res) => {
   res.json({ text });
 });
 
-app.listen(PORT, '127.0.0.1', () =>
-  console.log(`Elizabeth running at http://localhost:${PORT}  |  her folder: ${WORKSPACE}`));
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`Elizabeth running at http://localhost:${PORT}  |  her folder: ${WORKSPACE}`);
+  piper.status().then(status => console.log(status.available
+    ? `Piper voices ready: ${status.voices.map(v => v.id).join(', ')}`
+    : `Piper voices off: ${status.reason}`)).catch(() => {});
+});

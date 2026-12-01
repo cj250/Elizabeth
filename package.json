@@ -4,8 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test",
-    "start": "node --env-file=.env server.js"
+    "test": "node --test test/*.test.js",
+    "start": "node --env-file-if-exists=.env server.js",
+    "setup:piper": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-piper.ps1"
+  },
+  "engines": {
+    "node": ">=22.9"
   },
   "keywords": [],
   "author": "",

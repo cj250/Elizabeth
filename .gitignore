@@ -7,3 +7,5 @@ elizabeth.db-*
 *.sqlite
 *.sqlite3
 npm-debug.log*
+# Piper program and voice models (downloaded by npm run setup:piper)
+piper/
