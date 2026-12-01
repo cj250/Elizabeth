@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Elizabeth</title>
+<style>
+  :root {
+    --night: #080b1c;
+    --deep: #0e1330;
+    --glass: rgba(24, 31, 66, 0.55);
+    --line: rgba(160, 185, 255, 0.16);
+    --silver: #e6ecfa;
+    --muted: #8f9bc4;
+    --blue: #8ab4ff;
+    --lilac: #b7a5ff;
+    --gold: #f0d3a6;
+    --serif: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+    --sans: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(138,180,255,0.16), transparent 60%),
+      radial-gradient(700px 500px at 100% 110%, rgba(183,165,255,0.14), transparent 60%),
+      var(--night);
+    color: var(--silver);
+    font-family: var(--sans);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #stars { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+  header, #chat, form { position: relative; z-index: 1; }
+
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 18px 28px;
+    background: linear-gradient(to bottom, rgba(8,11,28,0.85), rgba(8,11,28,0));
+  }
+  .sigil { position: relative; width: 46px; height: 46px; flex: none; }
+  .sigil .core {
+    position: absolute; inset: 11px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--blue) 45%, var(--lilac));
+    box-shadow: 0 0 18px var(--blue), 0 0 40px rgba(138,180,255,0.35);
+  }
+  .sigil .ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(240,211,166,0.55);
+    border-top-color: transparent; border-left-color: transparent;
+  }
+  .sigil .ring.two { inset: 5px; border-color: rgba(138,180,255,0.5); border-bottom-color: transparent; border-right-color: transparent; }
+  .sigil.thinking .ring { animation: spin 2.4s linear infinite; }
+  .sigil.thinking .ring.two { animation: spin 1.6s linear infinite reverse; }
+  .sigil.thinking .core { animation: breathe 1.4s ease-in-out infinite alternate; }
+  .sigil.error .core { background: radial-gradient(circle at 35% 30%, #fff, #ff8a9a 50%, #c0506a); box-shadow: 0 0 18px #ff8a9a; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe { from { transform: scale(0.85); } to { transform: scale(1.12); } }
+
+  .title h1 { font-family: var(--serif); font-weight: 400; font-size: 1.55rem; letter-spacing: 0.04em; }
+  .title span { font-size: 0.8rem; color: var(--muted); }
+  .header-actions { display: flex; gap: 8px; margin-left: auto; }
+  .header-actions button {
+    width: auto; height: auto; padding: 9px 14px;
+    border-radius: 18px; font: 600 0.85rem var(--sans);
+  }
+  #voice-dialog {
+    width: min(520px, calc(100vw - 32px)); margin: auto; padding: 22px;
+    color: var(--silver); background: #111832; border: 1px solid var(--line); border-radius: 16px;
+  }
+  #voice-dialog::backdrop { background: rgba(3, 5, 16, 0.72); backdrop-filter: blur(4px); }
+  #voice-dialog h2 { font: 400 1.35rem var(--serif); margin-bottom: 8px; }
+  #voice-dialog p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 12px; }
+  #voice-dialog label { display: block; margin: 14px 0 6px; font-size: 0.9rem; }
+  #voice-dialog select {
+    width: 100%; padding: 10px 12px; color: var(--silver);
+    border: 1px solid var(--line); border-radius: 10px; background: #111832;
+  }
+  #voice-dialog .voice-toggle { display: flex; align-items: center; gap: 8px; }
+  #voice-dialog .voice-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+  #voice-dialog button { width: auto; height: auto; padding: 9px 16px; border-radius: 18px; }
+  #voice-dialog #close-voice { background: transparent; color: var(--silver); border: 1px solid var(--line); }
+  #voice-status { min-height: 1.4em; margin: 10px 0 0 !important; }
+  #memory-dialog {
+    width: min(520px, calc(100vw - 32px)); margin: auto; padding: 22px;
+    color: var(--silver); background: #111832; border: 1px solid var(--line); border-radius: 16px;
+  }
+  #memory-dialog::backdrop { background: rgba(3, 5, 16, 0.72); backdrop-filter: blur(4px); }
+  #memory-dialog h2 { font: 400 1.35rem var(--serif); margin-bottom: 8px; }
+  #memory-dialog p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 12px; }
+  #memory-text {
+    display: block; width: 100%; min-height: 180px; max-height: 40vh; padding: 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,0.2);
+    resize: vertical;
+  }
+  #memory-dialog .memory-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+  #memory-dialog button { width: auto; height: auto; padding: 9px 16px; border-radius: 18px; }
+  #memory-dialog #close-memory { background: transparent; color: var(--silver); border: 1px solid var(--line); }
+  #memory-status { min-height: 1.4em; margin: 10px 0 0 !important; }
+  #search-dialog {
+    width: min(640px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto;
+    margin: auto; padding: 22px; color: var(--silver); background: #111832;
+    border: 1px solid var(--line); border-radius: 16px;
+  }
+  #search-dialog::backdrop { background: rgba(3, 5, 16, 0.72); backdrop-filter: blur(4px); }
+  #search-dialog h2 { font: 400 1.35rem var(--serif); margin-bottom: 8px; }
+  #search-dialog p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 12px; }
+  #search-dialog label { display: block; margin: 16px 0 6px; font-size: 0.9rem; }
+  #index-path {
+    min-width: 0; flex: 1; padding: 10px 12px; color: var(--silver);
+    border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,0.2);
+  }
+  .index-add-row, .index-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #search-dialog button { width: auto; height: auto; padding: 9px 14px; border-radius: 18px; }
+  #search-dialog #close-search { background: transparent; color: var(--silver); border: 1px solid var(--line); }
+  #indexed-folders { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .indexed-folder {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  }
+  .indexed-folder-path { overflow-wrap: anywhere; font-size: 0.88rem; }
+  .indexed-folder-info { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+  #search-status { min-height: 1.4em; margin: 12px 0 0 !important; }
+  #mic-button.listening { color: #fff; background: linear-gradient(135deg, #d94d72, #a52b59); }
+
+  #chat {
+    flex: 1; overflow-y: auto; scroll-behavior: smooth;
+    padding: 12px 28px 24px;
+    display: flex; flex-direction: column; gap: 18px;
+    max-width: 860px; width: 100%; margin: 0 auto;
+  }
+  #chat::-webkit-scrollbar { width: 8px; }
+  #chat::-webkit-scrollbar-thumb { background: rgba(160,185,255,0.2); border-radius: 8px; }
+
+  .row { display: flex; gap: 12px; max-width: 100%; }
+  .row.user { justify-content: flex-end; }
+  .mini {
+    width: 28px; height: 28px; border-radius: 50%; flex: none; margin-top: 6px;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--blue) 50%, var(--lilac));
+    box-shadow: 0 0 12px rgba(138,180,255,0.5);
+  }
+  .msg { max-width: 78%; padding: 13px 18px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .elizabeth {
+    font-family: var(--serif); font-size: 1.05rem; line-height: 1.7;
+    background: var(--glass); backdrop-filter: blur(10px);
+    border: 1px solid var(--line); border-left: 2px solid var(--gold);
+    border-radius: 4px 18px 18px 18px;
+  }
+  .user .msg {
+    background: linear-gradient(135deg, #34437f, #4a3f86);
+    border: 1px solid rgba(183,165,255,0.25);
+    border-radius: 18px 18px 4px 18px; font-size: 0.98rem;
+  }
+
+  .msg a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }
+  .msg a:hover { color: var(--gold); }
+
+  .msg pre { margin: 10px 0 0; padding: 10px 12px; background: rgba(0,0,0,0.3); border-radius: 10px; font: 0.85rem/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
+  .approve-bar { display: flex; gap: 10px; margin-top: 12px; }
+  .approve-bar button { width: auto; height: auto; padding: 8px 18px; border-radius: 10px; font: 600 0.9rem var(--sans); }
+  .approve-bar.decided { color: var(--muted); font-size: 0.85rem; font-family: var(--sans); }
+  .approve-bar .no { background: transparent; color: var(--silver); border: 1px solid var(--line); }
+
+  .dots { display: inline-flex; gap: 5px; padding: 6px 0; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); opacity: 0.35; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.2s; }
+  .dots i:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+  form {
+    display: flex; align-items: flex-end; gap: 10px;
+    max-width: 860px; width: calc(100% - 56px); margin: 0 auto 22px;
+    padding: 8px 8px 8px 20px;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 28px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  form:focus-within { border-color: rgba(138,180,255,0.6); box-shadow: 0 0 0 4px rgba(138,180,255,0.12), 0 0 30px rgba(138,180,255,0.12); }
+  textarea {
+    flex: 1; resize: none; border: none; outline: none; background: transparent;
+    color: var(--silver); font: 1rem/1.5 var(--sans);
+    padding: 9px 0; max-height: 160px;
+  }
+  textarea::placeholder { color: var(--muted); }
+  button {
+    width: 42px; height: 42px; border: none; border-radius: 50%; flex: none; cursor: pointer;
+    background: linear-gradient(135deg, var(--blue), var(--lilac)); color: var(--night);
+    display: grid; place-items: center; transition: transform .15s, opacity .2s;
+  }
+  button:hover:not(:disabled) { transform: scale(1.07); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 12px; gap: 8px; flex-wrap: wrap; }
+    .header-actions { gap: 4px; }
+    .header-actions button { padding: 7px 8px; font-size: 0.72rem; }
+    .title { flex: 1; min-width: 120px; }
+    #chat { padding: 8px 14px 16px; }
+    .msg { max-width: 88%; }
+    form { width: calc(100% - 28px); margin-bottom: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="stars"></canvas>
+
+  <header>
+    <div class="sigil" id="sigil">
+      <div class="ring"></div><div class="ring two"></div><div class="core"></div>
+    </div>
+    <div class="title">
+      <h1>Elizabeth</h1>
+      <span id="status">Online, local core and storage</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="file-search-button">File search</button>
+      <button type="button" id="memory-button">Memory</button>
+      <button type="button" id="voice-button">Voice</button>
+    </div>
+  </header>
+
+  <div id="chat">
+    <div class="row"><div class="mini"></div><div class="msg elizabeth">Hello. I'm here whenever you want to talk.</div></div>
+  </div>
+
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Talk to Elizabeth" autocomplete="off"></textarea>
+    <button type="button" id="mic-button" aria-label="Hold to speak" title="Hold to speak">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
+    </button>
+    <button type="submit" id="send" aria-label="Send message">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </form>
+
+  <dialog id="memory-dialog" aria-labelledby="memory-title">
+    <h2 id="memory-title">Elizabeth's memory</h2>
+    <p>This is your editable note for preferences and ongoing projects. It is saved locally and included in chat context sent to your local Ollama model.</p>
+    <textarea id="memory-text" maxlength="4000" aria-label="Saved memory" placeholder="For example: I prefer concise answers and I'm learning JavaScript."></textarea>
+    <p id="memory-status" aria-live="polite"></p>
+    <div class="memory-actions">
+      <button type="button" id="close-memory">Close</button>
+      <button type="button" id="save-memory">Save memory</button>
+    </div>
+  </dialog>
+
+  <dialog id="voice-dialog" aria-labelledby="voice-title">
+    <h2 id="voice-title">Elizabeth's voice</h2>
+    <p>Hold the microphone button to dictate in English (UK). Your recording is processed locally by Windows and is not sent to a web service. The recognized text appears in the composer for you to review before sending.</p>
+    <label class="voice-toggle"><input type="checkbox" id="speech-enabled" /> Speak Elizabeth's replies aloud</label>
+    <label for="voice-choice">Local Windows voice</label>
+    <select id="voice-choice"></select>
+    <p id="voice-status" aria-live="polite">Replies are muted until you turn them on.</p>
+    <div class="voice-actions">
+      <button type="button" id="close-voice">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="search-dialog" aria-labelledby="search-title">
+    <h2 id="search-title">Local File Search</h2>
+    <p>Only folders you add here and their subfolders are indexed; search stays on this PC. Protected folders and secret-looking files such as .env files, keys, and credentials are skipped. Names are indexed for up to 3,000 files; supported text and document contents are indexed only for files up to 2 MB. Ask Elizabeth in chat to find or preview indexed files.</p>
+    <label for="index-path">Add a folder using its full Windows path</label>
+    <div class="index-add-row">
+      <input id="index-path" type="text" placeholder="C:\Users\HP\Documents" autocomplete="off" />
+      <button type="button" id="add-index-folder">Add folder</button>
+    </div>
+    <div id="indexed-folders" aria-live="polite"></div>
+    <p id="search-status" aria-live="polite"></p>
+    <div class="index-actions">
+      <button type="button" id="refresh-index">Index / Refresh</button>
+      <button type="button" id="clear-index">Clear index</button>
+      <button type="button" id="close-search">Close</button>
+    </div>
+  </dialog>
+
+<script>
+  const chat = document.getElementById('chat');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const sigil = document.getElementById('sigil');
+  const status = document.getElementById('status');
+  const READY = 'Online, local core and storage';
+  const memoryButton = document.getElementById('memory-button');
+  const memoryDialog = document.getElementById('memory-dialog');
+  const memoryText = document.getElementById('memory-text');
+  const memoryStatus = document.getElementById('memory-status');
+  const saveMemoryButton = document.getElementById('save-memory');
+  const fileSearchButton = document.getElementById('file-search-button');
+  const searchDialog = document.getElementById('search-dialog');
+  const indexPathInput = document.getElementById('index-path');
+  const indexedFolders = document.getElementById('indexed-folders');
+  const searchStatus = document.getElementById('search-status');
+  const addFolderButton = document.getElementById('add-index-folder');
+  const refreshIndexButton = document.getElementById('refresh-index');
+  const clearIndexButton = document.getElementById('clear-index');
+  const voiceButton = document.getElementById('voice-button');
+  const voiceDialog = document.getElementById('voice-dialog');
+  const voiceChoice = document.getElementById('voice-choice');
+  const speechEnabled = document.getElementById('speech-enabled');
+  const voiceStatus = document.getElementById('voice-status');
+  const micButton = document.getElementById('mic-button');
+  const MAX_RECORDING_SECONDS = 20;
+  const synth = window.speechSynthesis;
+  let localVoices = [];
+  let selectedVoiceURI = '';
+  let speakReplies = false;
+  let pressedToTalk = false;
+  let microphoneRequest = false;
+  let isRecording = false;
+  let voiceBusy = false;
+  let mediaRecorder = null;
+  let recordingStream = null;
+  let recordingChunks = [];
+  let recordingError = '';
+  let recordingTimer = null;
+
+  async function searchApi(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Local file search request failed.');
+    return data;
+  }
+
+  async function loadIndexedFolders() {
+    indexedFolders.replaceChildren();
+    try {
+      const data = await searchApi('/api/search/roots');
+      if (!data.roots.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No folders added yet.';
+        indexedFolders.appendChild(empty);
+      }
+      data.roots.forEach(root => {
+        const row = document.createElement('div');
+        row.className = 'indexed-folder';
+        const details = document.createElement('div');
+        const folderPath = document.createElement('div');
+        folderPath.className = 'indexed-folder-path';
+        folderPath.textContent = root.path;
+        const info = document.createElement('div');
+        info.className = 'indexed-folder-info';
+        info.textContent = `${root.file_count} files indexed${root.indexed_at ? ` · Updated ${root.indexed_at}` : ' · Not indexed yet'}`;
+        details.append(folderPath, info);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove';
+        remove.disabled = data.indexing;
+        remove.onclick = async () => {
+          if (!confirm(`Remove this folder from Elizabeth's index? Your files will not be changed.\n\n${root.path}`)) return;
+          remove.disabled = true;
+          try {
+            await searchApi('/api/search/roots', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ path: root.path })
+            });
+            searchStatus.textContent = 'Folder removed from the index. Original files were not changed.';
+            await loadIndexedFolders();
+          } catch (error) {
+            searchStatus.textContent = error.message;
+            remove.disabled = false;
+          }
+        };
+        row.append(details, remove);
+        indexedFolders.appendChild(row);
+      });
+      refreshIndexButton.disabled = data.indexing;
+      clearIndexButton.disabled = data.indexing;
+      if (data.indexing) searchStatus.textContent = 'Indexing is in progress...';
+    } catch (error) {
+      searchStatus.textContent = error.message;
+    }
+  }
+
+  fileSearchButton.addEventListener('click', async () => {
+    searchDialog.showModal();
+    searchStatus.textContent = '';
+    await loadIndexedFolders();
+  });
+  document.getElementById('close-search').addEventListener('click', () => searchDialog.close());
+
+  addFolderButton.addEventListener('click', async () => {
+    const folder = indexPathInput.value.trim();
+    if (!folder) {
+      searchStatus.textContent = 'Enter a full folder path first.';
+      return;
+    }
+    addFolderButton.disabled = true;
+    searchStatus.textContent = 'Checking folder...';
+    try {
+      const result = await searchApi('/api/search/roots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: folder })
+      });
+      indexPathInput.value = '';
+      searchStatus.textContent = `Added ${result.path}. Select Index / Refresh to search it.`;
+      await loadIndexedFolders();
+    } catch (error) {
+      searchStatus.textContent = error.message;
+    } finally {
+      addFolderButton.disabled = false;
+    }
+  });
+
+  refreshIndexButton.addEventListener('click', async () => {
+    refreshIndexButton.disabled = true;
+    clearIndexButton.disabled = true;
+    searchStatus.textContent = 'Indexing selected folders...';
+    try {
+      const result = await searchApi('/api/search/index', { method: 'POST' });
+      const limit = result.limit_reached ? ` The safety limit was reached (${result.total_files} files).` : '';
+      const errors = result.errors.length ? ` ${result.errors.length} folders or files could not be read.` : '';
+      searchStatus.textContent = `Indexed ${result.total_files} files; skipped ${result.skipped}.${limit}${errors}`;
+      await loadIndexedFolders();
+    } catch (error) {
+      searchStatus.textContent = error.message;
+    } finally {
+      refreshIndexButton.disabled = false;
+      clearIndexButton.disabled = false;
+    }
+  });
+
+  clearIndexButton.addEventListener('click', async () => {
+    if (!confirm('Clear Elizabeth’s local search index? This does not change or delete your files.')) return;
+    clearIndexButton.disabled = true;
+    try {
+      await searchApi('/api/search/index', { method: 'DELETE' });
+      searchStatus.textContent = 'Local search index cleared. Your folders remain selected.';
+      await loadIndexedFolders();
+    } catch (error) {
+      searchStatus.textContent = error.message;
+    } finally {
+      clearIndexButton.disabled = false;
+    }
+  });
+
+  memoryButton.addEventListener('click', async () => {
+    memoryDialog.showModal();
+    memoryText.disabled = true;
+    saveMemoryButton.disabled = true;
+    memoryStatus.textContent = 'Loading memory...';
+    try {
+      const response = await fetch('/api/memory');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load memory.');
+      memoryText.value = data.content;
+      memoryStatus.textContent = '';
+    } catch (error) {
+      memoryStatus.textContent = error.message || 'Could not load memory.';
+    } finally {
+      memoryText.disabled = false;
+      saveMemoryButton.disabled = false;
+    }
+  });
+
+  document.getElementById('close-memory').addEventListener('click', () => memoryDialog.close());
+  saveMemoryButton.addEventListener('click', async () => {
+    saveMemoryButton.disabled = true;
+    memoryStatus.textContent = 'Saving...';
+    try {
+      const response = await fetch('/api/memory', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: memoryText.value })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save memory.');
+      memoryStatus.textContent = 'Saved.';
+      memoryDialog.close();
+    } catch (error) {
+      memoryStatus.textContent = error.message || 'Could not save memory.';
+    } finally {
+      saveMemoryButton.disabled = false;
+    }
+  });
+
+  const stripThink = t => t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*$/, '').trim();
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function linkify(text) {
+    let html = esc(text);
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    html = html.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,
+      '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    return html;
+  }
+
+  function refreshLocalVoices() {
+    if (!synth) {
+      localVoices = [];
+      voiceChoice.replaceChildren(new Option('Speech output is unavailable', ''));
+      voiceChoice.disabled = true;
+      speechEnabled.disabled = true;
+      voiceStatus.textContent = 'This browser does not support local speech output.';
+      return;
+    }
+
+    const previous = voiceChoice.value || selectedVoiceURI;
+    localVoices = synth.getVoices().filter(voice => voice.localService === true);
+    voiceChoice.replaceChildren();
+    localVoices.forEach(voice => voiceChoice.add(new Option(`${voice.name} (${voice.lang})`, voice.voiceURI)));
+    if (!localVoices.length) {
+      voiceChoice.add(new Option('No local Windows voices found', ''));
+      voiceChoice.disabled = true;
+      speechEnabled.disabled = true;
+      voiceStatus.textContent = 'Install a local Windows speech voice to enable spoken replies.';
+      return;
+    }
+
+    voiceChoice.disabled = false;
+    speechEnabled.disabled = false;
+    const preferred = localVoices.find(voice => /hazel/i.test(voice.name))
+      || localVoices.find(voice => /zira/i.test(voice.name))
+      || localVoices[0];
+    selectedVoiceURI = localVoices.some(voice => voice.voiceURI === previous) ? previous : preferred.voiceURI;
+    voiceChoice.value = selectedVoiceURI;
+    const selected = localVoices.find(voice => voice.voiceURI === selectedVoiceURI);
+    voiceStatus.textContent = speakReplies
+      ? `Spoken replies use ${selected ? selected.name : preferred.name}.`
+      : 'Replies are muted until you turn them on.';
+  }
+
+  function speakReply(text) {
+    if (!speakReplies || !synth) return;
+    const voice = localVoices.find(item => item.voiceURI === voiceChoice.value && item.localService === true);
+    if (!voice) {
+      voiceStatus.textContent = 'No selected local voice is available; replies remain muted.';
+      speechEnabled.checked = false;
+      speakReplies = false;
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(stripThink(text));
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = 0.96;
+    synth.cancel();
+    synth.speak(utterance);
+  }
+
+  voiceButton.addEventListener('click', () => {
+    refreshLocalVoices();
+    voiceDialog.showModal();
+  });
+  document.getElementById('close-voice').addEventListener('click', () => voiceDialog.close());
+  if (synth) synth.addEventListener('voiceschanged', refreshLocalVoices);
+  voiceChoice.addEventListener('change', () => {
+    selectedVoiceURI = voiceChoice.value;
+    const voice = localVoices.find(item => item.voiceURI === selectedVoiceURI);
+    if (voice) voiceStatus.textContent = `Selected local voice: ${voice.name}.`;
+  });
+  speechEnabled.addEventListener('change', () => {
+    speakReplies = speechEnabled.checked && localVoices.length > 0;
+    if (!speakReplies && synth) synth.cancel();
+    voiceStatus.textContent = speakReplies
+      ? 'Spoken replies are on and use a local voice.'
+      : 'Replies are muted.';
+  });
+
+  async function makeWav(blob) {
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType) throw new Error('This browser cannot prepare audio for local recognition.');
+    const context = new AudioContextType();
+    try {
+      const source = await context.decodeAudioData(await blob.arrayBuffer());
+      if (source.duration > MAX_RECORDING_SECONDS + 1)
+        throw new Error('Recordings are limited to 20 seconds.');
+      const targetRate = 16000;
+      const sampleCount = Math.min(
+        Math.floor(source.length * targetRate / source.sampleRate),
+        MAX_RECORDING_SECONDS * targetRate
+      );
+      const dataBytes = sampleCount * 2;
+      const wav = new ArrayBuffer(44 + dataBytes);
+      const view = new DataView(wav);
+      const writeTag = (offset, tag) => {
+        for (let i = 0; i < tag.length; i++) view.setUint8(offset + i, tag.charCodeAt(i));
+      };
+      writeTag(0, 'RIFF');
+      view.setUint32(4, 36 + dataBytes, true);
+      writeTag(8, 'WAVE');
+      writeTag(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeTag(36, 'data');
+      view.setUint32(40, dataBytes, true);
+
+      const channels = Array.from({ length: source.numberOfChannels }, (_, i) => source.getChannelData(i));
+      const ratio = source.sampleRate / targetRate;
+      for (let i = 0; i < sampleCount; i++) {
+        const position = i * ratio;
+        const left = Math.floor(position);
+        const right = Math.min(left + 1, source.length - 1);
+        const fraction = position - left;
+        let value = 0;
+        for (const channel of channels)
+          value += channel[left] + (channel[right] - channel[left]) * fraction;
+        value /= channels.length;
+        value = Math.max(-1, Math.min(1, value));
+        view.setInt16(44 + i * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+      }
+      return new Blob([wav], { type: 'audio/wav' });
+    } finally {
+      await context.close();
+    }
+  }
+
+  async function transcribeRecording(blob) {
+    const wav = await makeWav(blob);
+    const response = await fetch('/api/voice/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: wav
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Local speech recognition failed.');
+    return data.text;
+  }
+
+  async function startVoiceCapture() {
+    if (!pressedToTalk || microphoneRequest || voiceBusy || isRecording || sendBtn.disabled) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      pressedToTalk = false;
+      voiceStatus.textContent = 'Microphone recording is not supported in this browser.';
+      status.textContent = voiceStatus.textContent;
+      return;
+    }
+    microphoneRequest = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+      });
+      microphoneRequest = false;
+      if (!pressedToTalk || sendBtn.disabled) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      recordingStream = stream;
+      recordingChunks = [];
+      recordingError = '';
+      const options = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? { mimeType: 'audio/webm;codecs=opus' }
+        : undefined;
+      mediaRecorder = new MediaRecorder(stream, options);
+      mediaRecorder.ondataavailable = event => {
+        if (event.data.size) recordingChunks.push(event.data);
+      };
+      mediaRecorder.onerror = () => { recordingError = 'Audio recording failed.'; };
+      mediaRecorder.onstop = async () => {
+        isRecording = false;
+        pressedToTalk = false;
+        if (recordingTimer) clearTimeout(recordingTimer);
+        recordingTimer = null;
+        const recording = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        recordingStream?.getTracks().forEach(track => track.stop());
+        recordingStream = null;
+        mediaRecorder = null;
+        micButton.classList.remove('listening');
+        micButton.setAttribute('aria-pressed', 'false');
+        if (recordingError || !recording.size) {
+          status.textContent = recordingError || 'No audio was recorded.';
+          sendBtn.disabled = false;
+          return;
+        }
+
+        voiceBusy = true;
+        status.textContent = 'Transcribing locally...';
+        try {
+          const text = await transcribeRecording(recording);
+          const current = input.value.trim();
+          input.value = current ? `${current} ${text}` : text;
+          input.dispatchEvent(new Event('input'));
+          input.focus();
+          status.textContent = 'Transcription ready. Review it, then press send.';
+        } catch (error) {
+          status.textContent = error.message || 'Local speech recognition failed.';
+        } finally {
+          voiceBusy = false;
+          sendBtn.disabled = false;
+        }
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      micButton.classList.add('listening');
+      micButton.setAttribute('aria-pressed', 'true');
+      sendBtn.disabled = true;
+      status.textContent = 'Listening... release the microphone button to transcribe.';
+      recordingTimer = setTimeout(stopVoiceCapture, MAX_RECORDING_SECONDS * 1000);
+    } catch (error) {
+      microphoneRequest = false;
+      pressedToTalk = false;
+      recordingStream?.getTracks().forEach(track => track.stop());
+      recordingStream = null;
+      micButton.classList.remove('listening');
+      micButton.setAttribute('aria-pressed', 'false');
+      status.textContent = error.message || 'Microphone access was not available.';
+    }
+  }
+
+  function stopVoiceCapture() {
+    pressedToTalk = false;
+    if (recordingTimer) clearTimeout(recordingTimer);
+    recordingTimer = null;
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      isRecording = false;
+      mediaRecorder.stop();
+    } else if (recordingStream) {
+      recordingStream.getTracks().forEach(track => track.stop());
+      recordingStream = null;
+    }
+  }
+
+  micButton.addEventListener('pointerdown', event => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    pressedToTalk = true;
+    try { micButton.setPointerCapture(event.pointerId); } catch (_) {}
+    startVoiceCapture();
+  });
+  micButton.addEventListener('pointerup', stopVoiceCapture);
+  micButton.addEventListener('pointercancel', stopVoiceCapture);
+  micButton.addEventListener('keydown', event => {
+    if ((event.code === 'Space' || event.code === 'Enter') && !event.repeat) {
+      event.preventDefault();
+      pressedToTalk = true;
+      startVoiceCapture();
+    }
+  });
+  micButton.addEventListener('keyup', event => {
+    if (event.code === 'Space' || event.code === 'Enter') stopVoiceCapture();
+  });
+  micButton.addEventListener('blur', stopVoiceCapture);
+
+  function addMessage(text, role) {
+    const row = document.createElement('div');
+    row.className = 'row ' + (role === 'user' ? 'user' : '');
+    if (role !== 'user') {
+      const mini = document.createElement('div');
+      mini.className = 'mini';
+      row.appendChild(mini);
+    }
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + (role === 'user' ? '' : 'elizabeth');
+    msg.innerHTML = linkify(text);
+    row.appendChild(msg);
+    chat.appendChild(row);
+    chat.scrollTop = chat.scrollHeight;
+    return msg;
+  }
+
+
+  function showApproval(a, box) {
+    const verbs = {
+      delete_file: 'move this file to the trash',
+      move_file: 'move this',
+      write_file: 'save this file',
+      create_document: 'create this document'
+    };
+    box.textContent = `May I ${verbs[a.action] || 'do this'}?`;
+
+    // What exactly will happen. Moves show From and To on separate lines.
+    const detail = document.createElement('pre');
+    if (a.action === 'move_file' && a.path.includes('\u2192')) {
+      const [from, to] = a.path.split('\u2192').map(x => x.trim());
+      detail.textContent = `From:  ${from}\nTo:    ${to}`;
+    } else {
+      detail.textContent = a.path;
+    }
+    box.appendChild(detail);
+
+    if (a.preview) {
+      const pre = document.createElement('pre');
+      pre.textContent = a.preview;
+      box.appendChild(pre);
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'approve-bar';
+    const buttons = [];
+    [['Approve', true, 'yes'], ['Deny', false, 'no']].forEach(([label, ok, cls]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.className = cls;
+      b.onclick = async () => {
+        buttons.forEach(x => x.disabled = true);   // no double clicks
+        try {
+          const r = await fetch('/api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, approve: ok }) });
+          const d = await r.json();
+          bar.textContent = ok ? 'Approved' : 'Denied';
+          bar.className = 'approve-bar decided';
+          addMessage(d.text || d.error || 'Done.', 'elizabeth');
+        } catch (e) {
+          buttons.forEach(x => x.disabled = false);
+          addMessage('I could not reach my core to finish that. Please try again.', 'elizabeth');
+        }
+      };
+      buttons.push(b);
+      bar.appendChild(b);
+    });
+    box.appendChild(bar);
+  }
+
+  async function loadHistory() {
+    try {
+      const res = await fetch('/api/history');
+      const history = await res.json();
+      if (history.length > 0) {
+        chat.innerHTML = '';
+        history.forEach(m => addMessage(stripThink(m.content).replace(/^\[Action log\]\s*/, ''), m.role === 'user' ? 'user' : 'elizabeth'));
+      }
+    } catch (err) {
+      console.error('Could not load history', err);
+    }
+  }
+  loadHistory();
+
+  // Auto-grow textarea; Enter sends, Shift+Enter adds a new line
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (voiceBusy || isRecording) return;
+    const userText = input.value.trim();
+    if (!userText) return;
+
+    if (synth) synth.cancel();
+    input.value = ''; input.style.height = 'auto';
+    input.disabled = true; sendBtn.disabled = true;
+    sigil.classList.remove('error'); sigil.classList.add('thinking');
+    status.textContent = 'Thinking...';
+
+    addMessage(userText, 'user');
+    const replyDiv = addMessage('', 'elizabeth');
+    replyDiv.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: userText })
+      });
+      if (!response.ok) throw new Error('Server error ' + response.status);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let fullReply = '', buffer = '', gotApproval = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep the unfinished last line for the next chunk
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const json = JSON.parse(line);
+            if (json.status) { status.textContent = json.status; continue; }
+            if (json.approval) { gotApproval = true; showApproval(json.approval, replyDiv); continue; }
+            if (json.reset) {
+              fullReply = '';
+              replyDiv.textContent = '';
+              continue;
+            }
+            if (json.delta) {
+              fullReply += json.delta;
+              const visible = stripThink(fullReply);
+              if (visible) replyDiv.innerHTML = linkify(visible);
+              chat.scrollTop = chat.scrollHeight;
+              continue;
+            }
+            if (json.message?.content) {
+              fullReply = json.message.content;
+              const visible = stripThink(fullReply);
+              if (visible) replyDiv.innerHTML = linkify(visible);
+              chat.scrollTop = chat.scrollHeight;
+            }
+          } catch (_) {}
+        }
+      }
+      if (!gotApproval && !stripThink(fullReply)) replyDiv.textContent = '...';
+      else if (!gotApproval) speakReply(fullReply);
+    } catch (err) {
+      sigil.classList.add('error');
+      replyDiv.textContent = 'I could not reach my core. Check that Ollama is running and that "node server.js" is started.';
+    } finally {
+      input.disabled = false; sendBtn.disabled = false;
+      sigil.classList.remove('thinking');
+      status.textContent = READY;
+      input.focus();
+    }
+  });
+
+  // Soft twinkling starfield
+  (function stars() {
+    const c = document.getElementById('stars'), ctx = c.getContext('2d');
+    let w, h, pts;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function resize() {
+      w = c.width = innerWidth; h = c.height = innerHeight;
+      pts = Array.from({ length: Math.round(w * h / 9000) }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 1.2 + 0.3, p: Math.random() * 6.28, s: Math.random() * 0.02 + 0.005
+      }));
+    }
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of pts) {
+        s.p += s.s;
+        ctx.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(s.p));
+        ctx.fillStyle = '#dfe8ff';
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill();
+      }
+      if (!reduce) requestAnimationFrame(draw);
+    }
+    addEventListener('resize', resize);
+    resize(); draw();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "elizabeth",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node --env-file=.env server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@tavily/core": "^1.1.0",
+    "docx": "^9.15.3",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.0",
+    "pdf-parse": "^1.1.1",
+    "pdfkit": "^0.20.2",
+    "pptxgenjs": "^4.0.1",
+    "sqlite3": "^6.0.1"
+  }
+}
